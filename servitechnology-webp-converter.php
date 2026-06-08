@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Servitechnology WebP Converter
  * Description: Convierte automáticamente imágenes JPEG y PNG a WebP al subirlas, y ofrece una galería interactiva para optimizar imágenes existentes y sus miniaturas (thumbnails).
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Christopher Rivera
  * License: GPLv2 or later
  * Text Domain: servitechnology-webp-converter
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Definir constantes del plugin
 define( 'SERVITECH_WEBP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SERVITECH_WEBP_URL', plugin_dir_url( __FILE__ ) );
-define( 'SERVITECH_WEBP_VERSION', '1.0.0' );
+define( 'SERVITECH_WEBP_VERSION', '1.0.1' );
 
 // 1. Cargar archivos requeridos
 require_once SERVITECH_WEBP_PATH . 'converter-helper.php';
