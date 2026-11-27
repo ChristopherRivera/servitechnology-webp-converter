@@ -26,10 +26,22 @@ function servitech_webp_register_admin_menu() {
 // 2. Procesar el formulario de ajustes generales en el guardado
 add_action( 'admin_init', 'servitech_webp_register_settings' );
 function servitech_webp_register_settings() {
-    register_setting( 'servitech_webp_options_group', 'servitech_webp_quality', 'sanitize_text_field' );
-    register_setting( 'servitech_webp_options_group', 'servitech_webp_auto_convert', 'sanitize_text_field' );
-    register_setting( 'servitech_webp_options_group', 'servitech_webp_delete_original', 'sanitize_text_field' );
-    register_setting( 'servitech_webp_options_group', 'servitech_webp_language', 'sanitize_text_field' );
+    register_setting( 'servitech_webp_options_group', 'servitech_webp_quality', 'servitech_webp_sanitize_quality' );
+    register_setting( 'servitech_webp_options_group', 'servitech_webp_auto_convert', 'servitech_webp_sanitize_checkbox' );
+    register_setting( 'servitech_webp_options_group', 'servitech_webp_delete_original', 'servitech_webp_sanitize_checkbox' );
+    register_setting( 'servitech_webp_options_group', 'servitech_webp_language', 'servitech_webp_sanitize_language' );
+}
+
+function servitech_webp_sanitize_quality( $value ) {
+    return max( 1, min( 100, intval( $value ) ) );
+}
+
+function servitech_webp_sanitize_checkbox( $value ) {
+    return ( 'yes' === $value ) ? 'yes' : 'no';
+}
+
+function servitech_webp_sanitize_language( $value ) {
+    return in_array( $value, array( 'auto', 'es', 'en' ), true ) ? $value : 'auto';
 }
 
 // 3. Renderizado de la página administrativa

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Servitechnology WebP Converter
  * Description: Convierte automáticamente imágenes JPEG y PNG a WebP al subirlas, y ofrece una galería interactiva para optimizar imágenes existentes y sus miniaturas (thumbnails).
- * Version: 1.0.1
+ * Version: 1.1.0
  * Author: Christopher Rivera
  * License: GPLv2 or later
  * Text Domain: servitechnology-webp-converter
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Definir constantes del plugin
 define( 'SERVITECH_WEBP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SERVITECH_WEBP_URL', plugin_dir_url( __FILE__ ) );
-define( 'SERVITECH_WEBP_VERSION', '1.0.1' );
+define( 'SERVITECH_WEBP_VERSION', '1.1.0' );
 
 // 1. Cargar archivos requeridos
 require_once SERVITECH_WEBP_PATH . 'converter-helper.php';
@@ -35,17 +35,18 @@ function servitech_webp_custom_translations( $translated_text, $text, $domain ) 
         return $translated_text;
     }
 
-    $lang = get_option( 'servitech_webp_language', 'auto' );
-    if ( $lang === 'auto' ) {
-        $locale = get_locale();
-        if ( strpos( $locale, 'es_' ) === 0 ) {
-            $lang = 'es';
+    static $resolved_lang = null;
+    if ( $resolved_lang === null ) {
+        $lang = get_option( 'servitech_webp_language', 'auto' );
+        if ( $lang === 'auto' ) {
+            $locale = get_locale();
+            $resolved_lang = ( strpos( $locale, 'es_' ) === 0 ) ? 'es' : 'en';
         } else {
-            $lang = 'en';
+            $resolved_lang = $lang;
         }
     }
 
-    if ( $lang === 'es' ) {
+    if ( $resolved_lang === 'es' ) {
         static $translations = null;
         if ( $translations === null ) {
             $dict_path = plugin_dir_path( __FILE__ ) . 'languages/translations.php';
@@ -86,7 +87,7 @@ function servitech_webp_auto_convert_on_upload( $upload ) {
         return $upload;
     }
 
-    $global_quality = (int) get_option( 'servitech_webp_quality', 80 );
+    $global_quality = max( 1, min( 100, (int) get_option( 'servitech_webp_quality', 80 ) ) );
     $delete_original = get_option( 'servitech_webp_delete_original', 'yes' ) === 'yes';
 
     // Realizar la conversión usando nuestro helper
@@ -112,8 +113,8 @@ function servitech_webp_ajax_convert_image_handler() {
         wp_send_json_error( array( 'message' => 'Permisos insuficientes.' ) );
     }
 
-    $attachment_id = isset( $_POST['attachment_id'] ) ? intval( $_POST['attachment_id'] ) : 0;
-    $quality       = isset( $_POST['quality'] ) ? intval( $_POST['quality'] ) : 80;
+    $attachment_id = isset( $_POST['attachment_id'] ) ? absint( $_POST['attachment_id'] ) : 0;
+    $quality       = isset( $_POST['quality'] ) ? max( 1, min( 100, intval( $_POST['quality'] ) ) ) : 80;
 
     if ( ! $attachment_id ) {
         wp_send_json_error( array( 'message' => 'ID de adjunto no válido.' ) );
@@ -152,23 +153,36 @@ function servitech_webp_ajax_save_banner_handler() {
         wp_send_json_error( array( 'message' => 'Permisos insuficientes.' ) );
     }
 
-    $image_data = isset( $_POST['image_data'] ) ? $_POST['image_data'] : '';
-    $filename   = isset( $_POST['filename'] ) ? sanitize_text_field( $_POST['filename'] ) : '';
+    $image_data = isset( $_POST['image_data'] ) ? wp_unslash( $_POST['image_data'] ) : '';
+    $filename   = isset( $_POST['filename'] ) ? sanitize_text_field( wp_unslash( $_POST['filename'] ) ) : '';
 
-    if ( empty( $image_data ) ) {
+    if ( empty( $image_data ) || ! is_string( $image_data ) ) {
         wp_send_json_error( array( 'message' => 'No se recibieron datos de la imagen.' ) );
     }
 
-    // Limpiar y extraer la data base64
-    if ( preg_match( '/^data:image\/(\w+);base64,/', $image_data, $type ) ) {
-        $image_data = substr( $image_data, strpos( $image_data, ',' ) + 1 );
+    // Permitir únicamente formatos de imagen rasterizados seguros (bloquear SVG u otros)
+    if ( preg_match( '/^data:image\/(webp|png|jpeg|jpg);base64,/', $image_data, $type ) ) {
+        $declared_ext = strtolower( $type[1] );
+        $raw_base64   = substr( $image_data, strpos( $image_data, ',' ) + 1 );
     } else {
-        wp_send_json_error( array( 'message' => 'Formato de imagen no válido.' ) );
+        wp_send_json_error( array( 'message' => 'Formato de imagen no válido. Solo se permiten WebP, PNG o JPEG.' ) );
     }
 
-    $decoded_data = base64_decode( $image_data );
-    if ( false === $decoded_data ) {
+    $decoded_data = base64_decode( $raw_base64, true );
+    if ( false === $decoded_data || empty( $decoded_data ) ) {
         wp_send_json_error( array( 'message' => 'Fallo al decodificar la imagen.' ) );
+    }
+
+    // Limitar tamaño máximo a 15 MB para evitar agotamiento de memoria/disco
+    if ( strlen( $decoded_data ) > 15 * 1024 * 1024 ) {
+        wp_send_json_error( array( 'message' => 'La imagen excede el tamaño máximo permitido (15 MB).' ) );
+    }
+
+    // Verificar firma binaria real de imagen (evita subir archivos maliciosos disfrazados)
+    $img_info = @getimagesizefromstring( $decoded_data );
+    $allowed_mimes = array( 'image/webp', 'image/png', 'image/jpeg' );
+    if ( false === $img_info || empty( $img_info['mime'] ) || ! in_array( $img_info['mime'], $allowed_mimes, true ) ) {
+        wp_send_json_error( array( 'message' => 'El contenido recibido no corresponde a una imagen válida.' ) );
     }
 
     // Asegurarse de que el nombre del archivo termina en .webp
@@ -176,7 +190,8 @@ function servitech_webp_ajax_save_banner_handler() {
         $filename = 'banner-' . time() . '.webp';
     } else {
         $path_info = pathinfo( $filename );
-        $filename = $path_info['filename'] . '.webp';
+        $base_name = ! empty( $path_info['filename'] ) ? $path_info['filename'] : 'banner-' . time();
+        $filename  = $base_name . '.webp';
     }
     $filename = sanitize_file_name( $filename );
 
@@ -185,14 +200,31 @@ function servitech_webp_ajax_save_banner_handler() {
         wp_send_json_error( array( 'message' => 'Error de directorio de subidas: ' . $upload_dir['error'] ) );
     }
 
-    // Generar un nombre único de archivo físico
-    $unique_filename = wp_unique_filename( $upload_dir['path'], $filename );
-    $filepath        = $upload_dir['path'] . '/' . $unique_filename;
+    // Si los bytes reales son PNG o JPEG, escribir temporal y convertir a WebP real en el servidor
+    if ( 'image/webp' !== $img_info['mime'] ) {
+        $tmp_ext      = ( 'image/png' === $img_info['mime'] ) ? '.png' : '.jpg';
+        $tmp_name     = wp_unique_filename( $upload_dir['path'], pathinfo( $filename, PATHINFO_FILENAME ) . $tmp_ext );
+        $tmp_filepath = $upload_dir['path'] . '/' . $tmp_name;
 
-    // Guardar el archivo en el disco
-    $write_status = file_put_contents( $filepath, $decoded_data );
-    if ( false === $write_status ) {
-        wp_send_json_error( array( 'message' => 'No se pudo escribir el archivo en el disco.' ) );
+        if ( false === file_put_contents( $tmp_filepath, $decoded_data ) ) {
+            wp_send_json_error( array( 'message' => 'No se pudo escribir el archivo temporal en el disco.' ) );
+        }
+
+        $quality = max( 1, min( 100, (int) get_option( 'servitech_webp_quality', 80 ) ) );
+        $conv    = Servitech_WebP_Converter_Helper::convert_file_to_webp( $tmp_filepath, $quality, true );
+        if ( is_wp_error( $conv ) ) {
+            @unlink( $tmp_filepath );
+            wp_send_json_error( array( 'message' => 'Error convirtiendo imagen a WebP: ' . $conv->get_error_message() ) );
+        }
+        $filepath = $conv['path'];
+    } else {
+        $unique_filename = wp_unique_filename( $upload_dir['path'], $filename );
+        $filepath        = $upload_dir['path'] . '/' . $unique_filename;
+
+        $write_status = file_put_contents( $filepath, $decoded_data );
+        if ( false === $write_status ) {
+            wp_send_json_error( array( 'message' => 'No se pudo escribir el archivo en el disco.' ) );
+        }
     }
 
     // Preparar el adjunto para insertarlo en la biblioteca

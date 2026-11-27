@@ -1,6 +1,6 @@
 # Servitechnology WebP Converter 🚀
 
-**Servitechnology WebP Converter** is a complete image optimization suite designed to speed up your WordPress website and provide advanced media editing tools directly from your dashboard.
+**Servitechnology WebP Converter** is a complete, **100% ad-free and unlimited** image optimization suite designed to speed up your WordPress website and provide advanced media editing tools directly from your dashboard — with zero upsells, zero API keys, and full local privacy.
 
 ## ✨ Features
 

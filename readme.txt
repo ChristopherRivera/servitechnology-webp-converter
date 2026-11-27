@@ -2,9 +2,9 @@
 Contributors: crisorwen66ad9bab08
 Tags: webp, image optimization, background removal, media, performance
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,16 @@ It downloads a lightweight WebAssembly AI model the first time you use it and pr
 4. AI Background Removal tool in action.
 
 == Changelog ==
+
+= 1.1.0 =
+* Security hardening: strict MIME and binary image validation (`getimagesizefromstring`), strict base64 decoding, `wp_unslash()` and 15 MB size limit on banner/AI save endpoint.
+* Fixed: Gallery conversion now properly respects the "Delete Original File" setting instead of always deleting originals.
+* Fixed: Strict setting sanitizers (`quality` clamped to 1-100, proper `'yes'`/`'no'` checkbox persistence, language whitelist).
+* Performance: Cached language option inside `gettext` filter.
+* Cleaned up development helper scripts from plugin root.
+
+= 1.0.1 =
+* Added Spanish/English independent language selector and UI improvements.
 
 = 1.0.0 =
 * Initial release.
